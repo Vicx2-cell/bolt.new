@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Cash Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-primary:    #060a10;
+      --bg-card:       #0d1117;
+      --bg-card-2:     #161b22;
+      --bg-input:      #0d1117;
+      --border:        #21262d;
+      --accent-cyan:   #22d3ee;
+      --accent-purple: #a78bfa;
+      --accent-green:  #34d399;
+      --accent-amber:  #fbbf24;
+      --text-primary:  #f0f6fc;
+      --text-secondary:#8b949e;
+      --text-muted:    #484f58;
+      --danger:        #f85149;
+      --font-main:     'Space Grotesk', sans-serif;
+      --font-mono:     'JetBrains Mono', monospace;
+      --radius-sm:     8px;
+      --radius-md:     12px;
+      --radius-lg:     16px;
+      --shadow-card:   0 1px 3px rgba(0,0,0,0.4), 0 4px 16px rgba(0,0,0,0.3);
+      --shadow-glow:   0 0 24px rgba(34, 211, 238, 0.12);
+      --transition:    200ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: var(--font-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ===== ANIMATIONS ===== */
+
+    @keyframes fadeInDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes countUp {
+      from { opacity: 0.3; transform: scale(0.94); }
+      to   { opacity: 1;   transform: scale(1); }
+    }
+
+    @keyframes rowEntry {
+      from {
+        opacity: 0;
+        transform: translateX(-14px);
+        background-color: rgba(34, 211, 238, 0.07);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+        background-color: transparent;
+      }
+    }
+
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20%     { transform: translateX(-7px); }
+      40%     { transform: translateX(7px); }
+      60%     { transform: translateX(-4px); }
+      80%     { transform: translateX(4px); }
+    }
+
+    @keyframes errorSlideIn {
+      from { opacity: 0; transform: translateY(-5px); max-height: 0; }
+      to   { opacity: 1; transform: translateY(0);  max-height: 40px; }
+    }
+
+    @keyframes dotPulse {
+      0%,100% { opacity: 1; box-shadow: 0 0 8px var(--accent-cyan); }
+      50%     { opacity: 0.35; box-shadow: none; }
+    }
+
+    /* Page-load entrance */
+    .header     { animation: fadeInDown 0.55s ease both; }
+    .stats-bar  { animation: fadeInUp  0.55s ease 0.12s both; }
+    .form-card  { animation: fadeInUp  0.55s ease 0.22s both; }
+    .table-card { animation: fadeInUp  0.55s ease 0.32s both; }
+
+    /* ===== LAYOUT ===== */
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 28px 24px 72px;
+    }
+
+    /* ===== HEADER ===== */
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 0 28px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 32px;
+    }
+
+    .header-left {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Live status indicator */
+    .logo-dot {
+      width: 9px;
+      height: 9px;
+      background: var(--accent-cyan);
+      border-radius: 50%;
+      flex-shrink: 0;
+      animation: dotPulse 2.2s ease-in-out infinite;
+    }
+
+    .header h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.025em;
+    }
+
+    .header-subtitle {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      font-weight: 400;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding-left: 19px;
+    }
+
+    .header-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+    }
+
+    .live-clock {
+      font-family: var(--font-mono);
+      font-size: 1.55rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: 0.03em;
+      line-height: 1;
+    }
+
+    .live-date {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      font-weight: 400;
+      letter-spacing: 0.04em;
+    }
+
+    /* ===== STATS BAR ===== */
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 22px 20px 18px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .stat-card:hover {
+      border-color: rgba(34, 211, 238, 0.28);
+      box-shadow: var(--shadow-glow);
+    }
+
+    /* Coloured top accent strip */
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
+      opacity: 0;
+      transition: opacity var(--transition);
+    }
+
+    .stat-card:hover::before { opacity: 1; }
+
+    .stat-label {
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      margin-bottom: 12px;
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 1.7rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+
+    /* Triggered each time the value changes */
+    .stat-value.updated { animation: countUp 0.38s ease both; }
+
+    .stat-value.accent-cyan   { color: var(--accent-cyan); }
+    .stat-value.accent-green  { color: var(--accent-green); }
+    .stat-value.accent-amber  { color: var(--accent-amber); }
+
+    .stat-icon {
+      position: absolute;
+      bottom: 14px;
+      right: 18px;
+      font-size: 1.6rem;
+      opacity: 0.06;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* ===== CARD WRAPPER ===== */
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    /* ===== ENTRY FORM ===== */
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-label {
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .form-input,
+    .form-select {
+      width: 100%;
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 11px 14px;
+      font-family: var(--font-main);
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .form-input::placeholder {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .form-input:focus,
+    .form-select:focus {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.13);
+      background: var(--bg-input);
+    }
+
+    .form-input.error,
+    .form-select.error {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 3px rgba(248, 81, 73, 0.13);
+      animation: shake 0.32s ease;
+    }
+
+    /* Custom select chevron */
+    .select-wrapper { position: relative; }
+    .select-wrapper::after {
+      content: '';
+      position: absolute;
+      top: 50%; right: 13px;
+      transform: translateY(-50%);
+      width: 0; height: 0;
+      border-left:  5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top:   5px solid var(--text-secondary);
+      pointer-events: none;
+    }
+
+    .form-select option {
+      background: var(--bg-card-2);
+      color: var(--text-primary);
+    }
+
+    /* Inline validation messages */
+    .error-msg {
+      font-size: 0.7rem;
+      color: var(--danger);
+      font-weight: 500;
+      overflow: hidden;
+      animation: errorSlideIn 0.22s ease both;
+    }
+
+    .submit-btn {
+      background: linear-gradient(135deg, var(--accent-cyan) 0%, #0ea5e9 100%);
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 11px 26px;
+      font-family: var(--font-main);
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #060a10;
+      cursor: pointer;
+      letter-spacing: 0.03em;
+      transition: all var(--transition);
+      white-space: nowrap;
+      align-self: flex-end;
+      height: 44px;
+    }
+
+    .submit-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 22px rgba(34, 211, 238, 0.38);
+    }
+
+    .submit-btn:active { transform: translateY(0); }
+
+    /* ===== TRANSACTION TABLE ===== */
+
+    .table-wrapper { overflow-x: auto; }
+
+    .tx-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    .tx-table thead th {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      padding: 0 14px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Amount column — right-aligned */
+    .tx-table thead th:nth-child(2),
+    .tx-table tbody td:nth-child(2) { text-align: right; }
+
+    /* Time column — right-aligned */
+    .tx-table thead th:last-child,
+    .tx-table tbody td:last-child   { text-align: right; }
+
+    .tx-table tbody tr {
+      border-bottom: 1px solid rgba(33, 38, 45, 0.7);
+      transition: background-color var(--transition);
+    }
+
+    .tx-table tbody tr:hover   { background-color: rgba(255,255,255,0.025); }
+    .tx-table tbody tr:last-child { border-bottom: none; }
+
+    /* Flash animation on newest row */
+    .tx-table tbody tr.new-row { animation: rowEntry 0.5s ease both; }
+
+    .tx-table tbody td { padding: 14px 14px; vertical-align: middle; }
+
+    .tx-num {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .tx-amount {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--accent-green);
+      font-size: 0.95rem;
+    }
+
+    /* Category pills */
+    .category-badge {
+      display: inline-block;
+      padding: 3px 11px;
+      border-radius: 20px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .badge-sales   { background: rgba(34,  211, 238, 0.1);  color: var(--accent-cyan);   }
+    .badge-levy    { background: rgba(167, 139, 250, 0.1);  color: var(--accent-purple); }
+    .badge-service { background: rgba(251, 191,  36, 0.1);  color: var(--accent-amber);  }
+    .badge-other   { background: rgba(139, 148, 158, 0.1);  color: var(--text-secondary);}
+
+    .tx-time {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* ===== EMPTY STATE ===== */
+
+    .empty-state {
+      padding: 52px 20px;
+      text-align: center;
+    }
+
+    .empty-state-icon {
+      font-size: 2.2rem;
+      margin-bottom: 14px;
+      opacity: 0.25;
+    }
+
+    .empty-state-text {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .empty-state-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      opacity: 0.6;
+      margin-top: 6px;
+    }
+
+    /* ===== COUNT BADGE ===== */
+
+    .count-badge {
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 3px 11px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    /* ===== FOOTER ===== */
+
+    .footer {
+      text-align: center;
+      padding: 16px 0;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    /* ===== CUSTOM SCROLLBAR ===== */
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-primary); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+    /* ===== RESPONSIVE BREAKPOINTS ===== */
+
+    @media (max-width: 640px) {
+      .container { padding: 16px 16px 56px; }
+
+      .header { padding: 14px 0 22px; margin-bottom: 22px; }
+      .header h1 { font-size: 1.15rem; }
+      .live-clock { font-size: 1.2rem; }
+      .header-subtitle { display: none; }
+
+      /* Total spans full width; count + avg share a row */
+      .stats-bar {
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .stats-bar .stat-card:first-child { grid-column: 1 / -1; }
+      .stat-value { font-size: 1.45rem; }
+
+      /* Stack form vertically */
+      .form-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      .submit-btn { width: 100%; }
+
+      .card { padding: 18px 16px; }
+    }
+
+    @media (max-width: 380px) {
+      .stats-bar { grid-template-columns: 1fr; }
+      .stats-bar .stat-card:first-child { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- ── HEADER ─────────────────────────────────────────── -->
+    <header class="header">
+      <div class="header-left">
+        <div class="header-title">
+          <span class="logo-dot"></span>
+          <h1>Daily Cash Tracker</h1>
+        </div>
+        <span class="header-subtitle">Real-time collection dashboard</span>
+      </div>
+      <div class="header-right">
+        <span class="live-clock" id="liveClock">--:--:--</span>
+        <span class="live-date"  id="liveDate">--- --, ----</span>
+      </div>
+    </header>
+
+    <!-- ── STATS BAR ──────────────────────────────────────── -->
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-label">Total Collected Today</div>
+        <div class="stat-value accent-cyan" id="statTotal">₦0.00</div>
+        <span class="stat-icon">₦</span>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Transactions</div>
+        <div class="stat-value accent-green" id="statCount">0</div>
+        <span class="stat-icon">#</span>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Average Value</div>
+        <div class="stat-value accent-amber" id="statAvg">₦0.00</div>
+        <span class="stat-icon">~</span>
+      </div>
+    </div>
+
+    <!-- ── ENTRY FORM ─────────────────────────────────────── -->
+    <div class="card form-card">
+      <div class="card-header">
+        <span class="card-title">New Entry</span>
+      </div>
+      <form id="entryForm" novalidate>
+        <div class="form-grid">
+
+          <div class="form-group">
+            <label class="form-label" for="amountInput">Amount (₦)</label>
+            <input
+              type="number"
+              id="amountInput"
+              class="form-input"
+              placeholder="0.00"
+              min="0.01"
+              step="0.01"
+              autocomplete="off"
+            />
+            <span class="error-msg" id="amountError" style="display:none"></span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="categorySelect">Category</label>
+            <div class="select-wrapper">
+              <select id="categorySelect" class="form-select">
+                <option value="">Select category</option>
+                <option value="Sales">Sales</option>
+                <option value="Levy">Levy</option>
+                <option value="Service">Service</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <span class="error-msg" id="categoryError" style="display:none"></span>
+          </div>
+
+          <button type="submit" class="submit-btn" id="submitBtn">+ Add</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- ── TRANSACTION TABLE ──────────────────────────────── -->
+    <div class="card table-card">
+      <div class="card-header">
+        <span class="card-title">Today's Transactions</span>
+        <span class="count-badge" id="txCountBadge">0 entries</span>
+      </div>
+      <div class="table-wrapper">
+        <div id="txContainer"></div>
+      </div>
+    </div>
+
+    <div class="footer">Daily Cash Tracker &bull; Data stored locally &bull; Resets at midnight</div>
+  </div>
+
+  <script>
+    /* ============================================================
+       DAILY CASH TRACKER
+       ------------------------------------------------------------
+       1. Storage    — localStorage keyed by date (YYYY-MM-DD)
+       2. Utilities  — formatting & helpers
+       3. Rendering  — stats bar, transaction table
+       4. Validation — amount & category rules
+       5. Handlers   — form submit, input change, clock tick
+       6. Init       — bootstrap on DOMContentLoaded
+    ============================================================ */
+
+    // ── 1. STORAGE ────────────────────────────────────────────
+
+    const STORAGE_KEY = 'dct_v1';
+
+    /** Returns today as a YYYY-MM-DD string used as the storage partition key */
+    function getTodayKey() {
+      const d = new Date();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${d.getFullYear()}-${mm}-${dd}`;
+    }
+
+    /** Load this session's entries from localStorage (today's date only) */
+    function loadEntries() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const all = JSON.parse(raw);
+        return Array.isArray(all[getTodayKey()]) ? all[getTodayKey()] : [];
+      } catch {
+        return [];
+      }
+    }
+
+    /** Persist a new entry object under today's date key */
+    function persistEntry(entry) {
+      try {
+        const raw  = localStorage.getItem(STORAGE_KEY);
+        const all  = raw ? JSON.parse(raw) : {};
+        const key  = getTodayKey();
+        if (!Array.isArray(all[key])) all[key] = [];
+        all[key].push(entry);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+      } catch (e) {
+        console.error('localStorage write failed:', e);
+      }
+    }
+
+    // In-memory copy — single source of truth after page load
+    let entries = loadEntries();
+
+    // ── 2. UTILITIES ──────────────────────────────────────────
+
+    /** Format a numeric value as ₦ currency string */
+    function formatNaira(value) {
+      return '₦' + Number(value).toLocaleString('en-NG', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+    }
+
+    /** Format a Unix-ms timestamp as HH:MM:SS */
+    function formatTime(ts) {
+      return new Date(ts).toLocaleTimeString('en-NG', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+      });
+    }
+
+    /** Map a category name to its CSS badge class */
+    function badgeClass(cat) {
+      return { Sales: 'badge-sales', Levy: 'badge-levy', Service: 'badge-service', Other: 'badge-other' }[cat] || 'badge-other';
+    }
+
+    /** Re-trigger a CSS animation by stripping and re-adding the class */
+    function replayAnimation(el, className) {
+      el.classList.remove(className);
+      void el.offsetWidth; // force reflow
+      el.classList.add(className);
+    }
+
+    // ── 3. RENDERING ──────────────────────────────────────────
+
+    /** Derive aggregate stats from the current entries array */
+    function computeStats() {
+      const total = entries.reduce((s, e) => s + e.amount, 0);
+      const count = entries.length;
+      return { total, count, avg: count ? total / count : 0 };
+    }
+
+    /** Refresh the three stat cards with fresh values + flash animation */
+    function renderStats() {
+      const { total, count, avg } = computeStats();
+
+      const elTotal = document.getElementById('statTotal');
+      const elCount = document.getElementById('statCount');
+      const elAvg   = document.getElementById('statAvg');
+
+      elTotal.textContent = formatNaira(total);
+      elCount.textContent = count;
+      elAvg.textContent   = formatNaira(avg);
+
+      replayAnimation(elTotal, 'updated');
+      replayAnimation(elCount, 'updated');
+      replayAnimation(elAvg,   'updated');
+
+      const badge = document.getElementById('txCountBadge');
+      badge.textContent = `${count} ${count === 1 ? 'entry' : 'entries'}`;
+    }
+
+    /** Build the HTML string for a single table row */
+    function buildRow(entry, displayIndex, isNew) {
+      const rowNum = String(displayIndex + 1).padStart(3, '0');
+      return `
+        <tr class="${isNew ? 'new-row' : ''}">
+          <td><span class="tx-num">#${rowNum}</span></td>
+          <td><span class="tx-amount">${formatNaira(entry.amount)}</span></td>
+          <td><span class="category-badge ${badgeClass(entry.category)}">${entry.category}</span></td>
+          <td><span class="tx-time">${formatTime(entry.timestamp)}</span></td>
+        </tr>`;
+    }
+
+    /** Render the transaction table (newest entry first) */
+    function renderTable(newEntryAdded) {
+      const container = document.getElementById('txContainer');
+
+      if (entries.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">📋</div>
+            <div class="empty-state-text">No transactions yet</div>
+            <div class="empty-state-sub">Add your first entry above to get started</div>
+          </div>`;
+        return;
+      }
+
+      // Reverse so index 0 = newest; pass isNew only for row 0 when a new entry was just added
+      const reversed = [...entries].reverse();
+      const rows = reversed.map((e, i) => buildRow(e, i, newEntryAdded && i === 0)).join('');
+
+      container.innerHTML = `
+        <table class="tx-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Amount</th>
+              <th>Category</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    /** Full UI refresh */
+    function render(newEntryAdded = false) {
+      renderStats();
+      renderTable(newEntryAdded);
+    }
+
+    // ── 4. VALIDATION ─────────────────────────────────────────
+
+    function showError(inputId, errorId, msg) {
+      const input = document.getElementById(inputId);
+      const err   = document.getElementById(errorId);
+      input.classList.add('error');
+      err.textContent  = msg;
+      err.style.display = 'block';
+    }
+
+    function clearError(inputId, errorId) {
+      document.getElementById(inputId).classList.remove('error');
+      const err = document.getElementById(errorId);
+      err.style.display = 'none';
+      err.textContent   = '';
+    }
+
+    /**
+     * Validate the form fields.
+     * Returns { valid: false } on failure or { valid: true, amount, category } on success.
+     */
+    function validateForm() {
+      clearError('amountInput',   'amountError');
+      clearError('categorySelect','categoryError');
+
+      const rawAmt  = document.getElementById('amountInput').value.trim();
+      const category = document.getElementById('categorySelect').value;
+      let valid = true;
+
+      if (rawAmt === '') {
+        showError('amountInput', 'amountError', 'Amount is required');
+        valid = false;
+      } else {
+        const amount = parseFloat(rawAmt);
+        if (isNaN(amount)) {
+          showError('amountInput', 'amountError', 'Enter a valid number');
+          valid = false;
+        } else if (amount <= 0) {
+          showError('amountInput', 'amountError', 'Amount must be greater than ₦0');
+          valid = false;
+        }
+      }
+
+      if (!category) {
+        showError('categorySelect', 'categoryError', 'Please select a category');
+        valid = false;
+      }
+
+      if (!valid) return { valid: false };
+      return { valid: true, amount: parseFloat(rawAmt), category };
+    }
+
+    // ── 5. EVENT HANDLERS ─────────────────────────────────────
+
+    document.getElementById('entryForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+
+      const result = validateForm();
+      if (!result.valid) return;
+
+      const entry = {
+        amount:    result.amount,
+        category:  result.category,
+        timestamp: Date.now(),
+      };
+
+      persistEntry(entry);
+      entries = loadEntries(); // sync in-memory state from storage
+
+      // Reset inputs
+      document.getElementById('amountInput').value   = '';
+      document.getElementById('categorySelect').value = '';
+
+      render(true);
+
+      // Brief confirmation flash on the button
+      const btn = document.getElementById('submitBtn');
+      btn.textContent = '✓ Added';
+      btn.style.background = 'linear-gradient(135deg, var(--accent-green), #059669)';
+      setTimeout(() => {
+        btn.textContent = '+ Add';
+        btn.style.background = '';
+      }, 1100);
+    });
+
+    // Clear field errors as the user corrects their input
+    document.getElementById('amountInput').addEventListener('input',    () => clearError('amountInput',    'amountError'));
+    document.getElementById('categorySelect').addEventListener('change', () => clearError('categorySelect', 'categoryError'));
+
+    /** Update the header clock every second */
+    function tickClock() {
+      const now = new Date();
+      document.getElementById('liveClock').textContent = now.toLocaleTimeString('en-NG', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+      });
+      document.getElementById('liveDate').textContent = now.toLocaleDateString('en-NG', {
+        weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
+      });
+    }
+
+    // ── 6. INIT ───────────────────────────────────────────────
+
+    (function init() {
+      tickClock();
+      setInterval(tickClock, 1000);
+      render();
+    })();
+  </script>
+</body>
+</html>
