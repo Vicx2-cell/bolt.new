@@ -1,0 +1,197 @@
+// DILL — Daily Income & Ledger Layer
+// Prisma Schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String   @id @default(cuid())
+  email            String   @unique
+  phone            String?  @unique
+  name             String
+  passwordHash     String
+  avatarUrl        String?
+  referralCode     String   @unique @default(cuid())
+  referredBy       String?
+  subscriptionTier String   @default("free") // free | pro
+  subscriptionEnd  DateTime?
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  preferences      UserPreferences?
+  customers        Customer[]
+  transactions     Transaction[]
+  payments         Payment[]
+  importSources    ImportSource[]
+  activityLogs     ActivityLog[]
+
+  @@index([email])
+  @@index([referralCode])
+}
+
+model UserPreferences {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  language         String   @default("en")   // en | pidgin | yo | ig | ha
+  currency         String   @default("NGN")  // NGN | USD | EUR | GHS | KES
+  multiCurrency    Boolean  @default(false)
+  dailyReminder    Boolean  @default(true)
+  reminderTime     String   @default("20:00") // HH:MM
+  timezone         String   @default("Africa/Lagos")
+  theme            String   @default("light")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Customer {
+  id           String   @id @default(cuid())
+  userId       String
+  name         String
+  phone        String?
+  email        String?
+  note         String?
+  totalOwed    Float    @default(0)
+  totalPaid    Float    @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  payments     Payment[]
+
+  @@index([userId])
+  @@index([userId, isActive])
+}
+
+model Transaction {
+  id           String            @id @default(cuid())
+  userId       String
+  customerId   String?
+  amount       Float
+  currency     String            @default("NGN")
+  type         TransactionType   @default(INCOME)
+  status       TransactionStatus @default(COMPLETED)
+  note         String?
+  category     String?
+  importedFrom String?           // sms | email | manual
+  rawSource    String?           // original SMS/email text
+  paystackRef  String?           @unique
+  isOffline    Boolean           @default(false)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customer     Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  payment      Payment?
+
+  @@index([userId])
+  @@index([userId, createdAt])
+  @@index([userId, type])
+  @@index([customerId])
+}
+
+model Payment {
+  id              String        @id @default(cuid())
+  userId          String
+  customerId      String?
+  transactionId   String?       @unique
+  amount          Float
+  currency        String        @default("NGN")
+  status          PaymentStatus @default(PENDING)
+  paystackRef     String?       @unique
+  paystackLink    String?
+  paystackLinkId  String?
+  webhookPayload  Json?
+  sentViaWhatsApp Boolean       @default(false)
+  reminderCount   Int           @default(0)
+  lastReminder    DateTime?
+  paidAt          DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customer        Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  transaction     Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([customerId])
+  @@index([status])
+  @@index([paystackRef])
+}
+
+model ImportSource {
+  id           String           @id @default(cuid())
+  userId       String
+  sourceType   ImportSourceType // sms | email | paste
+  rawContent   String
+  parsedAmount Float?
+  parsedSender String?
+  parsedType   String?
+  parsedDate   DateTime?
+  status       ImportStatus     @default(PENDING) // pending | approved | rejected
+  reviewedAt   DateTime?
+  createdAt    DateTime         @default(now())
+
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, status])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String   // record_money | send_whatsapp | share_summary | login | etc
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, createdAt])
+  @@index([action])
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  DEBT_CREATED
+  DEBT_PAID
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  SENT
+  PAID
+  FAILED
+  EXPIRED
+}
+
+enum ImportSourceType {
+  SMS
+  EMAIL
+  PASTE
+}
+
+enum ImportStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
